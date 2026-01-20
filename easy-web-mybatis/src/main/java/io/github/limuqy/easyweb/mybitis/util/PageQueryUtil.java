@@ -18,6 +18,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 public class PageQueryUtil {
@@ -52,6 +53,10 @@ public class PageQueryUtil {
                 .filter(f -> StringUtil.upper2Underline(f.getName()).equals(fieldName))
                 .findFirst()
                 .orElse(null);
+        // 正则校验数据库字段规范：字段名只能包含字母、数字和下划线
+        if (!Pattern.matches("^[a-zA-Z0-9_]+$", fieldName)) {
+            throw new IllegalArgumentException("字段不规范：" + queryParam.getName());
+        }
         String value1 = queryParam.getValue();
         boolean value1NoneBlank = StringUtil.isNotBlank(value1);
         if (StringUtil.isBlank(queryParam.getOp())) {
