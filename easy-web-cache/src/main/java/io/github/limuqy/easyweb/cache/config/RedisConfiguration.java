@@ -23,7 +23,6 @@ public class RedisConfiguration {
         jsonSerializer.setObjectMapper(objectMapper);
         redisTemplate.setKeySerializer(new StringRedisSerializer());
         redisTemplate.setValueSerializer(jsonSerializer);
-        redisTemplate.setKeySerializer(new StringRedisSerializer());
         redisTemplate.setHashKeySerializer(new StringRedisSerializer());
         redisTemplate.setHashValueSerializer(jsonSerializer);
         return redisTemplate;

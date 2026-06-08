@@ -9,9 +9,9 @@ import lombok.Setter;
 @Setter
 public class PageRequest extends QueryRequest {
     @Schema(title = "页数")
-    private Integer page;
+    private Integer page = 1;
     @Schema(title = "每页条数")
-    private Integer limit;
+    private Integer limit = 10;
     @Schema(title = "滚动分页ID")
     private String scrollId;
     public <T> Page<T> getPage(Class<T> clazz) {

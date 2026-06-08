@@ -2,14 +2,11 @@ package io.github.limuqy.easyweb.cache.template;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import io.github.limuqy.easyweb.core.constant.Constant;
-import io.github.limuqy.easyweb.core.exception.BusinessException;
 import io.github.limuqy.easyweb.core.util.JsonUtil;
 import io.github.limuqy.easyweb.core.util.ObjectUtil;
-import io.github.limuqy.easyweb.core.util.StringUtil;
 import io.github.limuqy.easyweb.core.util.TypeUtil;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.lang3.StringUtils;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
 
@@ -21,50 +18,75 @@ import java.util.concurrent.TimeUnit;
 @RequiredArgsConstructor
 public class CacheTemplate {
 
-    private final StringRedisTemplate stringRedisTemplate;
+    private final StringRedisTemplate redisTemplate;
 
+    /**
+     * 普通缓存获取字符串
+     *
+     * @param module module
+     * @param key    键
+     */
     public String getString(String module, String key) {
         return get(module, key, String.class);
     }
 
+    /**
+     * 普通缓存获取长整数
+     *
+     * @param module module
+     * @param key    键
+     */
     public Long getLong(String module, String key) {
         return get(module, key, Long.class);
     }
 
+    /**
+     * 普通缓存获取整数
+     *
+     * @param module module
+     * @param key    键
+     */
     public Integer getInt(String module, String key) {
         return get(module, key, Integer.class);
     }
 
+    /**
+     * 获取自增长数
+     *
+     * @param module module
+     * @param key    键
+     */
     public Long getIncrement(String module, String key) {
-        return this.getIncrement(module, key, 1L, -1, TimeUnit.SECONDS);
+        return this.getIncrement(module, key, 1L);
     }
 
-    public Long getIncrement(String module, String key, long delta) {
-        return this.getIncrement(module, key, delta, -1, TimeUnit.SECONDS);
-    }
-
-    public Long getIncrement(String module, String key, int timeout, TimeUnit timeUnit) {
-        return this.getIncrement(module, key, 1L, timeout, timeUnit);
-    }
-
-    private Long getIncrement(String module, String key, long delta, int timeout, TimeUnit timeUnit) {
+    /**
+     * 获取自增长数
+     *
+     * @param module module
+     * @param key    键
+     * @param delta  增长值
+     */
+    private Long getIncrement(String module, String key, long delta) {
         Long value;
         try {
-            value = stringRedisTemplate.opsForHash().increment(cacheModule(module), key, delta);
-            expire(cacheKey(module, key), timeout, timeUnit);
+            value = redisTemplate.opsForValue().increment(cacheKey(module, key), delta);
         } catch (Exception e) {
             throw new RuntimeException(e);
         }
         return value;
     }
 
-    public Object get(String module, String key) {
-        return get(module, key, Object.class);
-    }
-
+    /**
+     * 普通缓存获取
+     *
+     * @param module module
+     * @param key    键
+     * @param clazz  返回类型
+     */
     public <T> T get(String module, String key, Class<T> clazz) {
         T result;
-        Object value = stringRedisTemplate.opsForHash().get(cacheModule(module), key);
+        Object value = redisTemplate.opsForValue().get(cacheKey(module, key));
         //基本类型
         if (TypeUtil.isBasicType(clazz)) {
             result = TypeUtil.convert(value, clazz);
@@ -74,19 +96,41 @@ public class CacheTemplate {
         return result;
     }
 
+    /**
+     * 普通缓存获取
+     *
+     * @param module module
+     * @param key    键
+     * @param type   返回类型
+     */
     public <T> T get(String module, String key, TypeReference<T> type) {
         T result;
-        Object value = stringRedisTemplate.opsForHash().get(cacheModule(module), key);
+        Object value = redisTemplate.opsForValue().get(cacheKey(module, key));
         result = JsonUtil.parseObject(String.valueOf(value), type);
         return result;
     }
 
-    public void put(String module, String key, Object value) {
-        put(module, key, value, null, null);
+    /**
+     * 普通缓存放入并设置时间
+     *
+     * @param module module
+     * @param key    键
+     * @param value  值
+     */
+    public void set(String module, String key, Object value) {
+        set(module, key, value, null, null);
     }
 
-    public void put(String module, String key, Object value, Long time) {
-        put(module, key, value, time, null);
+    /**
+     * 普通缓存放入并设置时间
+     *
+     * @param module module
+     * @param key    键
+     * @param value  值
+     * @param time   时间（秒） time要大于0 如果time小于等于0 将设置无限期
+     */
+    public void set(String module, String key, Object value, Long time) {
+        set(module, key, value, time, null);
     }
 
     /**
@@ -98,29 +142,20 @@ public class CacheTemplate {
      * @param time     时间（秒） time要大于0 如果time小于等于0 将设置无限期
      * @param timeUnit 时间类型
      */
-    public void put(String module, String key, Object value, Long time, TimeUnit timeUnit) {
+    public void set(String module, String key, Object value, Long time, TimeUnit timeUnit) {
         if (Objects.nonNull(value) && !TypeUtil.isBasicType(value.getClass())) {
             value = JsonUtil.toJSONString(value);
         }
         if (time != null && time > 0) {
-            stringRedisTemplate.opsForHash().put(cacheModule(module), key, value);
-            expire(cacheModule(module), key, time, ObjectUtil.getNotEmptyElse(timeUnit, TimeUnit.MINUTES));
+            redisTemplate.opsForValue().set(cacheKey(module, key), String.valueOf(value), time, timeUnit);
         } else {
-            stringRedisTemplate.opsForHash().put(cacheModule(module), key, value);
+            redisTemplate.opsForValue().set(cacheKey(module, key), String.valueOf(value));
         }
     }
 
     public void delete(String module, String... keys) {
-        stringRedisTemplate.opsForHash().delete(this.cacheModule(module), (Object[]) keys);
-    }
-
-    public void deleteByValue(String module, String key, String value) {
-        if (StringUtil.isEmpty(value)) {
-            return;
-        }
-        String redisValue = this.getString(module, key);
-        if (value.equals(redisValue)) {
-            this.delete(module, key);
+        for (String key : keys) {
+            redisTemplate.opsForValue().getAndDelete(cacheKey(module, key));
         }
     }
 
@@ -162,8 +197,17 @@ public class CacheTemplate {
         return this.setIfAbsent(this.cacheKey(module, key), value, time, timeUnit);
     }
 
+    /**
+     * 重新设置key的值，可以用于锁
+     *
+     * @param key      键
+     * @param value    值
+     * @param time     时间 time要大于0 如果time小于等于0 将设置无限期
+     * @param timeUnit 时间类型
+     * @return 是否存在
+     */
     private boolean setIfAbsent(String key, Object value, long time, TimeUnit timeUnit) {
-        return Boolean.TRUE.equals(stringRedisTemplate.opsForValue().setIfAbsent(key, String.valueOf(value), time, timeUnit));
+        return Boolean.TRUE.equals(redisTemplate.opsForValue().setIfAbsent(key, String.valueOf(value), time, timeUnit));
     }
 
     /**
@@ -179,18 +223,14 @@ public class CacheTemplate {
     }
 
     /**
-     * 获取下一个唯一ID
+     * 指定缓存失效时间
      *
-     * @param module    module
-     * @param keyPrefix 这个key 可以看做是业务key，不同的业务对应不同的key
-     * @return 唯一序列ID
+     * @param key  键
+     * @param time 时间(秒)
+     * @return true:设置成功，false：设置失败
      */
-    public Long nextId(String module, String keyPrefix) {
-        if (StringUtils.isEmpty(keyPrefix)) {
-            throw new BusinessException("business key can not empty！");
-        }
-        // 2.2 自增长
-        return stringRedisTemplate.opsForHash().increment(this.cacheModule(module), keyPrefix, 1);
+    public boolean expire(String key, long time) {
+        return this.expire(null, key, time, TimeUnit.SECONDS);
     }
 
     /**
@@ -208,6 +248,18 @@ public class CacheTemplate {
     /**
      * 指定缓存失效时间
      *
+     * @param key      键
+     * @param time     时间(秒)
+     * @param timeUnit 时间单位
+     * @return true:设置成功，false：设置失败
+     */
+    public boolean expire(String key, long time, TimeUnit timeUnit) {
+        return this.expire(null, key, time, timeUnit);
+    }
+
+    /**
+     * 指定缓存失效时间
+     *
      * @param module   module
      * @param key      键
      * @param time     时间(秒)
@@ -215,13 +267,9 @@ public class CacheTemplate {
      * @return true:设置成功，false：设置失败
      */
     public boolean expire(String module, String key, long time, TimeUnit timeUnit) {
-        return this.expire(this.cacheKey(module, key), time, timeUnit);
-    }
-
-    private boolean expire(String key, long time, TimeUnit timeUnit) {
         try {
             if (time > 0) {
-                stringRedisTemplate.opsForHash().getOperations().expire(key, time, ObjectUtil.getNotEmptyElse(timeUnit, TimeUnit.MINUTES));
+                redisTemplate.expire(this.cacheKey(module, key), time, ObjectUtil.getNotEmptyElse(timeUnit, TimeUnit.MINUTES));
             }
             return true;
         } catch (Exception e) {
@@ -230,12 +278,107 @@ public class CacheTemplate {
         }
     }
 
+    /**
+     * 获取缓存失效时间
+     *
+     * @param module   module
+     * @param key      键
+     * @param timeUnit 时间单位
+     * @return 缓存失效时间
+     */
     public Long getExpire(String module, String key, TimeUnit timeUnit) {
-        return stringRedisTemplate.opsForHash().getOperations().getExpire(this.cacheKey(module, key), timeUnit);
+        return redisTemplate.getExpire(this.cacheKey(module, key), timeUnit);
     }
 
+    /**
+     * 获取缓存失效时间
+     *
+     * @param module module
+     * @param key    键
+     * @return 缓存失效时间
+     */
     public long getExpire(String module, String key) {
         return this.getExpire(module, key, TimeUnit.MILLISECONDS);
     }
 
+    /**
+     * Map缓存获取字符串
+     *
+     * @param module module
+     * @param key    键
+     */
+    public String getMapString(String module, String key) {
+        return getMap(module, key, String.class);
+    }
+
+    /**
+     * Map缓存获取长整数
+     *
+     * @param module module
+     * @param key    键
+     */
+    public Long getMapLong(String module, String key) {
+        return getMap(module, key, Long.class);
+    }
+
+    /**
+     * Map缓存获取整数
+     *
+     * @param module module
+     * @param key    键
+     */
+    public Integer getMapInt(String module, String key) {
+        return getMap(module, key, Integer.class);
+    }
+
+    /**
+     * Map缓存获取
+     *
+     * @param module module
+     * @param key    键
+     * @param clazz  返回类型
+     */
+    public <T> T getMap(String module, String key, Class<T> clazz) {
+        T result;
+        Object value = redisTemplate.opsForHash().get(cacheModule(module), key);
+        //基本类型
+        if (TypeUtil.isBasicType(clazz)) {
+            result = TypeUtil.convert(value, clazz);
+        } else {
+            result = JsonUtil.parseObject(String.valueOf(value), clazz);
+        }
+        return result;
+    }
+
+    /**
+     * Map缓存获取
+     *
+     * @param module module
+     * @param key    键
+     * @param type   返回类型
+     */
+    public <T> T getMap(String module, String key, TypeReference<T> type) {
+        T result;
+        Object value = redisTemplate.opsForHash().get(cacheModule(module), key);
+        result = JsonUtil.parseObject(String.valueOf(value), type);
+        return result;
+    }
+
+    /**
+     * Map缓存放入
+     *
+     * @param module module
+     * @param key    键
+     * @param value  值
+     */
+    public void put(String module, String key, Object value) {
+        if (Objects.nonNull(value) && !TypeUtil.isBasicType(value.getClass())) {
+            value = JsonUtil.toJSONString(value);
+        }
+        redisTemplate.opsForHash().put(cacheModule(module), key, value);
+    }
+
+    public void deleteMap(String module, String... keys) {
+        redisTemplate.opsForHash().delete(this.cacheModule(module), (Object[]) keys);
+    }
 }
