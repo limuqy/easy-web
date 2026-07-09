@@ -10,6 +10,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
 
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 
@@ -146,16 +148,21 @@ public class CacheTemplate {
         if (Objects.nonNull(value) && !TypeUtil.isBasicType(value.getClass())) {
             value = JsonUtil.toJSONString(value);
         }
+        String cacheKey = cacheKey(module, key);
         if (time != null && time > 0) {
-            redisTemplate.opsForValue().set(cacheKey(module, key), String.valueOf(value), time, timeUnit);
+            redisTemplate.opsForValue().set(cacheKey, String.valueOf(value), time, timeUnit);
+            log.info("缓存写入成功, key={}, expire={}{}", cacheKey, time, timeUnit != null ? timeUnit : TimeUnit.MINUTES);
         } else {
-            redisTemplate.opsForValue().set(cacheKey(module, key), String.valueOf(value));
+            redisTemplate.opsForValue().set(cacheKey, String.valueOf(value));
+            log.info("缓存写入成功(永不过期), key={}", cacheKey);
         }
     }
 
     public void delete(String module, String... keys) {
         for (String key : keys) {
-            redisTemplate.opsForValue().getAndDelete(cacheKey(module, key));
+            String cacheKey = cacheKey(module, key);
+            redisTemplate.opsForValue().getAndDelete(cacheKey);
+            log.info("缓存删除成功, key={}", cacheKey);
         }
     }
 
@@ -375,10 +382,32 @@ public class CacheTemplate {
         if (Objects.nonNull(value) && !TypeUtil.isBasicType(value.getClass())) {
             value = JsonUtil.toJSONString(value);
         }
-        redisTemplate.opsForHash().put(cacheModule(module), key, value);
+        String mapKey = cacheModule(module);
+        redisTemplate.opsForHash().put(mapKey, key, value);
+        log.info("Hash缓存写入成功, key={}, field={}", mapKey, key);
+    }
+
+    /**
+     * Map缓存批量放入
+     *
+     * @param module module
+     * @param map    键值
+     */
+    public void putAll(String module, Map<String, ?> map) {
+        Map<String, Object> values = new HashMap<>(map);
+        map.forEach((k, v) -> {
+            if (Objects.nonNull(v) && !TypeUtil.isBasicType(v.getClass())) {
+                values.put(k, JsonUtil.toJSONString(v));
+            }
+        });
+        String mapKey = cacheModule(module);
+        redisTemplate.opsForHash().putAll(mapKey, values);
+        log.info("Hash缓存写入成功, key={}, size={}", mapKey, values.size());
     }
 
     public void deleteMap(String module, String... keys) {
-        redisTemplate.opsForHash().delete(this.cacheModule(module), (Object[]) keys);
+        String mapKey = this.cacheModule(module);
+        redisTemplate.opsForHash().delete(mapKey, (Object[]) keys);
+        log.info("Hash缓存删除成功, key={}, fields={}", mapKey, keys);
     }
 }

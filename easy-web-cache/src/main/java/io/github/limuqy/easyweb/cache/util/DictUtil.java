@@ -2,6 +2,7 @@ package io.github.limuqy.easyweb.cache.util;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import io.github.limuqy.easyweb.cache.annotation.DataDictionary;
+import io.github.limuqy.easyweb.cache.service.DictCacheService;
 import io.github.limuqy.easyweb.cache.template.CacheTemplate;
 import io.github.limuqy.easyweb.core.util.BeanUtil;
 import io.github.limuqy.easyweb.core.util.CollectionUtil;
@@ -22,11 +23,13 @@ import java.util.stream.Stream;
 public class DictUtil {
 
     private static CacheTemplate cacheTemplate;
+    private static DictCacheService dictCacheService;
     private static final ThreadLocal<Map<String, Map<String, DictValueEntity>>> COMPLETE_DICT_MAP_THREAD_LOCAL = new ThreadLocal<>();
     public static final String MODULE_DICTIONARY = "dictionary";
 
-    private DictUtil(CacheTemplate cacheTemplate) {
+    private DictUtil(CacheTemplate cacheTemplate, DictCacheService dictCacheService) {
         DictUtil.cacheTemplate = cacheTemplate;
+        DictUtil.dictCacheService = dictCacheService;
     }
 
     public static String getMeaning(String dictCode, String code) {
@@ -110,6 +113,13 @@ public class DictUtil {
     }
 
     private static Map<String, DictValueEntity> getMap(String dictCode) {
+        if (dictCacheService != null) {
+            return dictCacheService.getDictionaryMap(dictCode);
+        }
+        // 降级：DictCacheService 未注入时直接使用 cacheTemplate
+        if (cacheTemplate == null) {
+            return new HashMap<>();
+        }
         Map<String, DictValueEntity> map = cacheTemplate.get(MODULE_DICTIONARY, dictCode, new TypeReference<Map<String, DictValueEntity>>() {
         });
         if (CollectionUtil.isEmpty(map)) {

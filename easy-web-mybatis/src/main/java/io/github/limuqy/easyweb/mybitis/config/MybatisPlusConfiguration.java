@@ -10,16 +10,23 @@ import com.baomidou.mybatisplus.extension.plugins.MybatisPlusInterceptor;
 import com.baomidou.mybatisplus.extension.plugins.inner.OptimisticLockerInnerInterceptor;
 import com.baomidou.mybatisplus.extension.plugins.inner.PaginationInnerInterceptor;
 import io.github.limuqy.easyweb.mybitis.handler.AutoFillHandler;
+import io.github.limuqy.easyweb.mybitis.util.PageQueryUtil;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 
 import java.util.ArrayList;
 import java.util.List;
 
 @AutoConfiguration
+@EnableConfigurationProperties(QueryProperties.class)
 public class MybatisPlusConfiguration {
+
+    public MybatisPlusConfiguration(QueryProperties queryProperties) {
+        PageQueryUtil.setQueryProperties(queryProperties);
+    }
 
     @Bean
     @ConditionalOnBean({AutoFillHandler.class, MybatisPlusProperties.class})

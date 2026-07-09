@@ -256,6 +256,8 @@ public class TypeUtil {
         }
         if (clazz == Integer.class) {
             result = ((Integer) value).doubleValue();
+        } else if (clazz == Double.class) {
+            result = (Double) value;
         } else if (clazz == Long.class) {
             result = ((Long) value).doubleValue();
         } else if (clazz == String.class) {

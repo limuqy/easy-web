@@ -4,12 +4,30 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
+import io.github.limuqy.easyweb.core.thread.DefaultEasyThreadFactory;
+import io.github.limuqy.easyweb.core.thread.EasyThreadFactory;
+import io.github.limuqy.easyweb.core.util.ThreadUtil;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+import javax.annotation.PostConstruct;
+
 @Configuration
 public class AppConfiguration {
+
+    private final EasyWebProperties easyWebProperties;
+
+    public AppConfiguration(EasyWebProperties easyWebProperties) {
+        this.easyWebProperties = easyWebProperties;
+    }
+
+    @PostConstruct
+    public void init() {
+        if (easyWebProperties.getRowId() != null) {
+            easyWebProperties.getRowId().validate();
+        }
+    }
 
     @Bean
     @ConditionalOnMissingBean
@@ -23,6 +41,14 @@ public class AppConfiguration {
         // 字段值为null不返回
         objectMapper.setSerializationInclusion(JsonInclude.Include.NON_NULL);
         return objectMapper;
+    }
+
+    @Bean
+    @ConditionalOnMissingBean(EasyThreadFactory.class)
+    public EasyThreadFactory easyThreadFactory() {
+        DefaultEasyThreadFactory factory = new DefaultEasyThreadFactory();
+        ThreadUtil.setFactory(factory);
+        return factory;
     }
 
 }

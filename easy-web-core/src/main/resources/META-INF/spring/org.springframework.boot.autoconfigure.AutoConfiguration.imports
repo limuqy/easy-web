@@ -1,2 +1,3 @@
 io.github.limuqy.easyweb.core.config.AppConfiguration
 io.github.limuqy.easyweb.core.config.EasyWebProperties
+io.github.limuqy.easyweb.core.config.FeignConfig

@@ -15,6 +15,9 @@ public class ConversionUtil {
      * @return 94进制字符串
      */
     public static String encode(long num) {
+        if (num < 0) {
+            throw new IllegalArgumentException("num must be non-negative: " + num);
+        }
         StringBuilder sb = new StringBuilder();
         int remainder;
         while (num > scale - 1) {
@@ -41,6 +44,9 @@ public class ConversionUtil {
         for (int i = 0; i < length; i++) {
             // 查找字符的索引位置
             index = chars.indexOf(str.charAt(i));
+            if (index < 0) {
+                throw new IllegalArgumentException("Invalid base64 character: '" + str.charAt(i) + "'");
+            }
             // 索引位置代表字符的数值
             num += index * pow(length - i - 1);
         }
@@ -53,14 +59,5 @@ public class ConversionUtil {
             square *= scale;
         }
         return square;
-    }
-
-    public static void main(String[] args) {
-        long numId = 1800766735060049921L;
-        System.out.println(numId);
-        String rowId = encode(numId);
-        System.out.println(rowId);
-        Long id = decode(rowId);
-        System.out.println(id);
     }
 }

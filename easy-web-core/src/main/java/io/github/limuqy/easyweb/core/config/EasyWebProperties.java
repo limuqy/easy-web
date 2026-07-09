@@ -9,4 +9,6 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 @ConfigurationProperties(prefix = "easy-web")
 public class EasyWebProperties {
     private RowIdProperties rowId;
+    private CorsProperties cors;
+    private FeignProperties feign;
 }

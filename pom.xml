@@ -7,14 +7,14 @@
     <modules>
         <module>easy-web-model</module>
         <module>easy-web-core</module>
-        <module>easy-web-excel</module>
+        <module>easy-web-poi</module>
         <module>easy-web-mybatis</module>
         <module>easy-web-cache</module>
     </modules>
     <groupId>io.github.limuqy</groupId>
     <artifactId>easy-web</artifactId>
     <name>easy-web</name>
-    <version>1.1.1</version>
+    <version>1.2.0</version>
     <description>easy-web</description>
     <url>https://github.com/limuqy/easy-web</url>
 
@@ -47,25 +47,83 @@
     </scm>
 
     <properties>
-        <revision>1.1.1</revision>
+        <revision>1.2.0</revision>
         <java.version>8</java.version>
         <maven.compiler.source>8</maven.compiler.source>
         <maven.compiler.target>8</maven.compiler.target>
         <hutool.version>5.8.46</hutool.version>
         <mybatis-plus.version>3.5.8</mybatis-plus.version>
-        <fastexcel.version>1.3.0</fastexcel.version>
+        <poi-tl.version>1.12.2</poi-tl.version>
+        <poi-tl-ext.version>0.4.26</poi-tl-ext.version>
+        <poi.version>5.3.0</poi.version>
+        <fastexcel.version>1.2.0</fastexcel.version>
         <commons-lang3.version>3.20.0</commons-lang3.version>
         <swagger.version>2.2.21</swagger.version>
         <openfeign.version>4.3.2</openfeign.version>
-        <commons-compress.version>1.27.1</commons-compress.version>
+        <feign-core.version>12.0</feign-core.version>
         <springboot.version>2.7.18</springboot.version>
         <lombok.version>1.18.38</lombok.version>
         <springcore.version>5.3.31</springcore.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <!-- GPG 可执行文件路径，默认为 gpg（使用系统 PATH），可通过 -Dgpg.executable=xxx 覆盖 -->
+        <gpg.executable>gpg</gpg.executable>
     </properties>
 
     <dependencyManagement>
         <dependencies>
+            <!-- 消除依赖冲突：统一以下传递依赖的版本 -->
+            <!-- slf4j-api: poi-tl 传递 1.7.32, Spring Boot 传递 1.7.36, 其他路径有 1.7.25/33/35, 2.0.0-alpha1 -->
+            <dependency>
+                <groupId>org.slf4j</groupId>
+                <artifactId>slf4j-api</artifactId>
+                <version>1.7.36</version>
+            </dependency>
+            <!-- log4j-api: poi 5.3.0 传递 2.23.1, poi-ooxml 5.2.2 传递 2.17.2, xmlbeans 传递 2.17.1 -->
+            <dependency>
+                <groupId>org.apache.logging.log4j</groupId>
+                <artifactId>log4j-api</artifactId>
+                <version>2.17.2</version>
+            </dependency>
+            <!-- byte-buddy: mockito 传递 1.12.21, Spring Boot 传递 1.12.19 -->
+            <dependency>
+                <groupId>net.bytebuddy</groupId>
+                <artifactId>byte-buddy</artifactId>
+                <version>1.12.21</version>
+            </dependency>
+            <!-- Apache POI: fastexcel 传递 poi 5.3.0, poi-tl 传递 poi-ooxml 5.2.2 → 版本不匹配 -->
+            <dependency>
+                <groupId>org.apache.poi</groupId>
+                <artifactId>poi</artifactId>
+                <version>${poi.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.poi</groupId>
+                <artifactId>poi-ooxml</artifactId>
+                <version>${poi.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.poi</groupId>
+                <artifactId>poi-ooxml-lite</artifactId>
+                <version>${poi.version}</version>
+            </dependency>
+            <!-- commons-codec: Spring Boot 传递 1.15, fastexcel 传递 1.16.1 -->
+            <dependency>
+                <groupId>commons-codec</groupId>
+                <artifactId>commons-codec</artifactId>
+                <version>1.16.1</version>
+            </dependency>
+            <!-- commons-io: poi-ooxml 5.2.2 传递 2.11.0, fastexcel 传递 2.16.1 -->
+            <dependency>
+                <groupId>commons-io</groupId>
+                <artifactId>commons-io</artifactId>
+                <version>2.16.1</version>
+            </dependency>
+            <!-- xmlbeans: poi-tl-ext 传递 3.0.1, poi-ooxml 传递 5.0.3 -->
+            <dependency>
+                <groupId>org.apache.xmlbeans</groupId>
+                <artifactId>xmlbeans</artifactId>
+                <version>5.0.3</version>
+            </dependency>
             <dependency>
                 <groupId>io.github.limuqy</groupId>
                 <artifactId>easy-web-core</artifactId>
@@ -73,7 +131,7 @@
             </dependency>
             <dependency>
                 <groupId>io.github.limuqy</groupId>
-                <artifactId>easy-web-excel</artifactId>
+                <artifactId>easy-web-poi</artifactId>
                 <version>${revision}</version>
             </dependency>
             <dependency>
@@ -97,14 +155,24 @@
                 <version>${hutool.version}</version>
             </dependency>
             <dependency>
+                <groupId>com.deepoove</groupId>
+                <artifactId>poi-tl</artifactId>
+                <version>${poi-tl.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.github.draco1023</groupId>
+                <artifactId>poi-tl-ext</artifactId>
+                <version>${poi-tl-ext.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.github.openfeign</groupId>
+                <artifactId>feign-core</artifactId>
+                <version>${feign-core.version}</version>
+            </dependency>
+            <dependency>
                 <groupId>cn.idev.excel</groupId>
                 <artifactId>fastexcel</artifactId>
                 <version>${fastexcel.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>org.apache.commons</groupId>
-                <artifactId>commons-compress</artifactId>
-                <version>${commons-compress.version}</version>
             </dependency>
             <dependency>
                 <groupId>com.baomidou</groupId>
@@ -147,11 +215,6 @@
                 <version>${springboot.version}</version>
             </dependency>
             <dependency>
-                <groupId>org.springframework.data</groupId>
-                <artifactId>spring-data-commons</artifactId>
-                <version>${springboot.version}</version>
-            </dependency>
-            <dependency>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-starter-data-jdbc</artifactId>
                 <version>${springboot.version}</version>
@@ -170,6 +233,31 @@
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-starter-data-elasticsearch</artifactId>
                 <version>${springboot.version}</version>
+            </dependency>
+            <!-- Test -->
+            <dependency>
+                <groupId>org.junit.jupiter</groupId>
+                <artifactId>junit-jupiter</artifactId>
+                <version>5.10.5</version>
+                <scope>test</scope>
+            </dependency>
+            <dependency>
+                <groupId>org.mockito</groupId>
+                <artifactId>mockito-core</artifactId>
+                <version>4.11.0</version>
+                <scope>test</scope>
+            </dependency>
+            <dependency>
+                <groupId>org.mockito</groupId>
+                <artifactId>mockito-inline</artifactId>
+                <version>4.11.0</version>
+                <scope>test</scope>
+            </dependency>
+            <dependency>
+                <groupId>org.assertj</groupId>
+                <artifactId>assertj-core</artifactId>
+                <version>3.24.2</version>
+                <scope>test</scope>
             </dependency>
         </dependencies>
     </dependencyManagement>
@@ -239,7 +327,7 @@
                         <version>1.6</version>
                         <configuration>
                             <!-- 改成你自己的路径 -->
-                            <executable>D:\app\GnuPG\bin\gpg.exe</executable>
+                            <executable>${gpg.executable}</executable>
                         </configuration>
                         <executions>
                             <execution>

@@ -118,7 +118,7 @@ public class JsonUtil {
         try {
             objectMapper = SpringUtil.getBean(ObjectMapper.class);
         } catch (Exception e) {
-            log.debug("SpringBean ObjectMapper获取失败！", e);
+            log.warn("Failed to get Spring ObjectMapper, using default ObjectMapper", e);
         }
         if (objectMapper == null) {
             objectMapper = new ObjectMapper();

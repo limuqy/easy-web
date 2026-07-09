@@ -52,7 +52,7 @@ public class BatchCallTask<T> {
     }
 
     public BatchCallTask<T> task(Callable<T> callable) {
-        tasks.add(ThreadUtil.wrap(callable));
+        tasks.add(callable);
         return this;
     }
 
@@ -69,6 +69,9 @@ public class BatchCallTask<T> {
     }
 
     public List<T> run() {
+        if (tasks.isEmpty()) {
+            return new ArrayList<>();
+        }
         ExecutorService executorService = null;
         try {
             executorService = ThreadUtil.blockingVirtualService(Math.min(quantity, tasks.size()));

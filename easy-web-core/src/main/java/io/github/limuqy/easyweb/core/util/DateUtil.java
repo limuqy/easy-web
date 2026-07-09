@@ -286,8 +286,8 @@ public class DateUtil extends cn.hutool.core.date.DateUtil {
         if (CharSequenceUtil.isBlank(dateStr)) {
             return null;
         }
-        long timestamp = LocalDate.parse(dateStr).atTime(LocalTime.MIN).toEpochSecond(ZoneOffset.of(getHeaderZoneId()));
-        return DateUtil.timestamp(timestamp);
+        long timestampMillis = LocalDate.parse(dateStr).atStartOfDay(ZoneId.of(getHeaderZoneId())).toInstant().toEpochMilli();
+        return DateUtil.timestamp(timestampMillis);
     }
 
     public static Timestamp timeStringToTimestamp(String timeStr) {

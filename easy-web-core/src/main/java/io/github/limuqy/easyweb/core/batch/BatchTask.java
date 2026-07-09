@@ -41,7 +41,7 @@ public class BatchTask {
     }
 
     public BatchTask task(Runnable runnable) {
-        tasks.add(ThreadUtil.wrap(runnable));
+        tasks.add(runnable);
         return this;
     }
 
@@ -58,6 +58,9 @@ public class BatchTask {
     }
 
     public void run() {
+        if (tasks.isEmpty()) {
+            return;
+        }
         long millis;
         ExecutorService executorService = null;
         try {

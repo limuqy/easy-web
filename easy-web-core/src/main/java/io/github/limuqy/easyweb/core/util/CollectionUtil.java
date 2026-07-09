@@ -43,9 +43,10 @@ public class CollectionUtil extends CollUtil {
 
         int size = list.size();
         if (requireSize >= size) {
-            // 如果请求的数量大于或等于集合大小，直接返回集合的副本
-            Collections.shuffle(new ArrayList<>(list));
-            return list;
+            // 如果请求的数量大于或等于集合大小，返回打乱后的副本
+            List<T> copy = new ArrayList<>(list);
+            Collections.shuffle(copy);
+            return copy;
         }
 
         // 创建一个包含集合索引的列表
