@@ -13,6 +13,7 @@ import org.springframework.stereotype.Component;
 
 import java.lang.reflect.Field;
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -25,6 +26,8 @@ public class DictUtil {
     private static CacheTemplate cacheTemplate;
     private static DictCacheService dictCacheService;
     private static final ThreadLocal<Map<String, Map<String, DictValueEntity>>> COMPLETE_DICT_MAP_THREAD_LOCAL = new ThreadLocal<>();
+    private static final ConcurrentHashMap<Class<?>, List<Field>> DICT_FIELDS_CACHE = new ConcurrentHashMap<>();
+    private static final ConcurrentHashMap<Class<?>, Set<String>> ALL_FIELD_NAMES_CACHE = new ConcurrentHashMap<>();
     public static final String MODULE_DICTIONARY = "dictionary";
 
     private DictUtil(CacheTemplate cacheTemplate, DictCacheService dictCacheService) {
@@ -136,12 +139,23 @@ public class DictUtil {
         if (Objects.isNull(t)) {
             return;
         }
-        List<Field> allFieldsList = FieldUtils.getAllFieldsList(t.getClass());
-        List<Field> fieldList = allFieldsList.stream().filter((field) -> field.getAnnotation(DataDictionary.class) != null).collect(Collectors.toList());
+        Class<?> clazz = t.getClass();
+        List<Field> fieldList = DICT_FIELDS_CACHE.computeIfAbsent(clazz, k ->
+                FieldUtils.getAllFieldsList(k).stream()
+                        .filter((field) -> field.getAnnotation(DataDictionary.class) != null)
+                        .collect(Collectors.toList())
+        );
+        Set<String> allFieldNames = ALL_FIELD_NAMES_CACHE.computeIfAbsent(clazz, k -> {
+            Set<String> names = new HashSet<>();
+            for (Field f : FieldUtils.getAllFieldsList(k)) {
+                names.add(f.getName());
+            }
+            return Collections.unmodifiableSet(names);
+        });
         fieldList.forEach(field -> {
             DataDictionary dataDictionary = field.getAnnotation(DataDictionary.class);
             String meaningFieldName = field.getName() + dataDictionary.suffix();
-            if (allFieldsList.stream().noneMatch(f -> f.getName().equals(meaningFieldName))) {
+            if (!allFieldNames.contains(meaningFieldName)) {
                 return;
             }
             Object value = BeanUtil.getFieldValue(t, field.getName());

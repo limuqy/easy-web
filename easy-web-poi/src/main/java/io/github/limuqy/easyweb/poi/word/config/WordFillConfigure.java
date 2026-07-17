@@ -25,7 +25,7 @@ public final class WordFillConfigure {
             synchronized (WordFillConfigure.class) {
                 if (defaultConfigure == null) {
                     defaultConfigure = Configure.builder()
-                            .addPlugin('#', new LoopRowTableRenderPolicy())
+                            .addPlugin('※', new LoopRowTableRenderPolicy())
                             .addPlugin('|', new LoopColumnTableRenderPolicy())
                             .addPlugin('%', new AttachmentRenderPolicy())
                             .addPlugin('>', new HtmlRenderPolicy())

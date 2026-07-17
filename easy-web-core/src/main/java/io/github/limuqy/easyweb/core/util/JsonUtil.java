@@ -16,6 +16,8 @@ public class JsonUtil {
 
     private static final Logger log = LoggerFactory.getLogger(JsonUtil.class);
 
+    private static volatile ObjectMapper cachedObjectMapper;
+
     public static String toJSONString(Object obj) {
         if (obj == null) {
             return "";
@@ -114,19 +116,28 @@ public class JsonUtil {
     }
 
     public static ObjectMapper getObjectMapper() {
-        ObjectMapper objectMapper = null;
-        try {
-            objectMapper = SpringUtil.getBean(ObjectMapper.class);
-        } catch (Exception e) {
-            log.warn("Failed to get Spring ObjectMapper, using default ObjectMapper", e);
+        if (cachedObjectMapper != null) {
+            return cachedObjectMapper;
         }
-        if (objectMapper == null) {
-            objectMapper = new ObjectMapper();
-            objectMapper.configure(SerializationFeature.FAIL_ON_EMPTY_BEANS, false);
-            objectMapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
-            objectMapper.setSerializationInclusion(JsonInclude.Include.NON_NULL);
+        synchronized (JsonUtil.class) {
+            if (cachedObjectMapper != null) {
+                return cachedObjectMapper;
+            }
+            ObjectMapper objectMapper = null;
+            try {
+                objectMapper = SpringUtil.getBean(ObjectMapper.class);
+            } catch (Exception e) {
+                log.warn("Failed to get Spring ObjectMapper, using default ObjectMapper", e);
+            }
+            if (objectMapper == null) {
+                objectMapper = new ObjectMapper();
+                objectMapper.configure(SerializationFeature.FAIL_ON_EMPTY_BEANS, false);
+                objectMapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+                objectMapper.setSerializationInclusion(JsonInclude.Include.NON_NULL);
+            }
+            cachedObjectMapper = objectMapper;
+            return objectMapper;
         }
-        return objectMapper;
     }
 
 }

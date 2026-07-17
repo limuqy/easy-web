@@ -21,7 +21,9 @@ import java.lang.reflect.Field;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
 /**
@@ -30,6 +32,8 @@ import java.util.stream.Collectors;
 @Slf4j
 public class RowIdDeserializeHandler extends JsonDeserializer<Object> implements ContextualDeserializer {
     private RowId rowId;
+
+    private static final ConcurrentHashMap<Class<?>, Map<String, Field>> FIELD_NAME_INDEX_CACHE = new ConcurrentHashMap<>();
 
     @Override
     public Object deserialize(JsonParser jsonParser, DeserializationContext deserializationContext) throws IOException {
@@ -40,9 +44,14 @@ public class RowIdDeserializeHandler extends JsonDeserializer<Object> implements
         Class<?> beanClazz = currentValue.getClass();
         String currentName = jsonParser.getCurrentName();
         try {
-            Field field = BeanUtil.getEntityClassField(beanClazz).stream()
-                    .filter(f -> currentName.equals(f.getName()))
-                    .findFirst().orElse(null);
+            Field field = FIELD_NAME_INDEX_CACHE.computeIfAbsent(beanClazz, k -> {
+                List<Field> fields = BeanUtil.getEntityClassField(k);
+                Map<String, Field> map = new java.util.HashMap<>(fields.size());
+                for (Field f : fields) {
+                    map.putIfAbsent(f.getName(), f);
+                }
+                return java.util.Collections.unmodifiableMap(map);
+            }).get(currentName);
             String text = jsonParser.getText();
             Class<?> fieldClazz = field != null ? field.getType() : null;
             if (RowIdUtil.isDisable()) {

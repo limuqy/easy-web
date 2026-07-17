@@ -7,6 +7,7 @@ import java.lang.invoke.SerializedLambda;
 import java.lang.reflect.Executable;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
+import java.util.concurrent.ConcurrentHashMap;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -39,6 +40,8 @@ import org.slf4j.LoggerFactory;
 public class LambdaUtil extends cn.hutool.core.lang.func.LambdaUtil {
     private static final Logger log = LoggerFactory.getLogger(LambdaUtil.class);
 
+    private static final ConcurrentHashMap<Class<?>, Method> WRITE_REPLACE_CACHE = new ConcurrentHashMap<>();
+
     /**
      * 从 Lambda 表达式或 JDK Proxy 对象中提取字段名。
      * <p>支持两种输入：</p>
@@ -60,8 +63,18 @@ public class LambdaUtil extends cn.hutool.core.lang.func.LambdaUtil {
             return methodToProperty(executable.getName());
         } else {
             try {
-                Method method = column.getClass().getDeclaredMethod("writeReplace");
-                method.setAccessible(true);
+                Method method = WRITE_REPLACE_CACHE.computeIfAbsent(column.getClass(), k -> {
+                    try {
+                        Method m = k.getDeclaredMethod("writeReplace");
+                        m.setAccessible(true);
+                        return m;
+                    } catch (NoSuchMethodException e) {
+                        return null;
+                    }
+                });
+                if (method == null) {
+                    return null;
+                }
                 return methodToProperty(((SerializedLambda) method.invoke(column)).getImplMethodName());
             } catch (Throwable e) {
                 log.warn("LambdaUtil getFieldName failed", e);

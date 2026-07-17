@@ -18,6 +18,7 @@ import org.slf4j.LoggerFactory;
 
 import java.lang.reflect.Field;
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
@@ -73,7 +74,11 @@ public class PageQueryUtil {
 
     private static final String QUERY_PARAM_MESSAGE = "queryParam ==> {} {} {}";
 
+    private static final Pattern FIELD_NAME_PATTERN = Pattern.compile("^[a-zA-Z0-9_]+$");
+
     private static volatile QueryProperties queryProperties;
+
+    private static final ConcurrentHashMap<Class<?>, Set<String>> EXTRA_FIELDS_CACHE = new ConcurrentHashMap<>();
 
     private PageQueryUtil() {
     }
@@ -117,7 +122,7 @@ public class PageQueryUtil {
                 .findFirst()
                 .orElse(null);
         // 正则校验数据库字段规范：字段名只能包含字母、数字和下划线
-        if (!Pattern.matches("^[a-zA-Z0-9_]+$", fieldName)) {
+        if (!FIELD_NAME_PATTERN.matcher(fieldName).matches()) {
             throw new IllegalArgumentException("字段不规范：" + queryParam.getName());
         }
         // 严格模式：校验字段是否在白名单中
@@ -368,22 +373,24 @@ public class PageQueryUtil {
      * 从 @QueryField 和 @QueryFieldsFrom 注解中提取额外白名单字段（snake_case 形式）。
      */
     private static Set<String> getExtraFieldNames(Class<?> clazz) {
-        Set<String> extraFields = new LinkedHashSet<>();
-        // @QueryField 额外字段（camelCase -> snake_case）
-        QueryField[] queryFields = clazz.getAnnotationsByType(QueryField.class);
-        for (QueryField qf : queryFields) {
-            extraFields.add(StringUtil.upper2Underline(qf.value()));
-        }
-        // @QueryFieldsFrom 批量引入类字段
-        QueryFieldsFrom[] fieldsFromList = clazz.getAnnotationsByType(QueryFieldsFrom.class);
-        for (QueryFieldsFrom qff : fieldsFromList) {
-            Class<?> fromClass = qff.value();
-            Field[] fromFields = fromClass.getDeclaredFields();
-            for (Field fromField : fromFields) {
-                extraFields.add(StringUtil.upper2Underline(fromField.getName()));
+        return EXTRA_FIELDS_CACHE.computeIfAbsent(clazz, k -> {
+            Set<String> extraFields = new LinkedHashSet<>();
+            // @QueryField 额外字段（camelCase -> snake_case）
+            QueryField[] queryFields = k.getAnnotationsByType(QueryField.class);
+            for (QueryField qf : queryFields) {
+                extraFields.add(StringUtil.upper2Underline(qf.value()));
             }
-        }
-        return extraFields;
+            // @QueryFieldsFrom 批量引入类字段
+            QueryFieldsFrom[] fieldsFromList = k.getAnnotationsByType(QueryFieldsFrom.class);
+            for (QueryFieldsFrom qff : fieldsFromList) {
+                Class<?> fromClass = qff.value();
+                Field[] fromFields = fromClass.getDeclaredFields();
+                for (Field fromField : fromFields) {
+                    extraFields.add(StringUtil.upper2Underline(fromField.getName()));
+                }
+            }
+            return Collections.unmodifiableSet(extraFields);
+        });
     }
 
 }

@@ -9,19 +9,26 @@ import lombok.extern.slf4j.Slf4j;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiFunction;
 import java.util.stream.Collectors;
 
 @Slf4j
 public class BeanUtil extends cn.hutool.core.bean.BeanUtil {
 
+    private static final ConcurrentHashMap<Class<?>, List<Field>> FIELD_CACHE = new ConcurrentHashMap<>();
+
+    private static final ConcurrentHashMap<Class<?>, Map<String, Method>> GETTER_CACHE = new ConcurrentHashMap<>();
+
     public static List<Field> getEntityClassField(Class<?> clazz) {
         if (clazz == null) {
             return new ArrayList<>();
         }
-        List<Field> fieldList = ListUtil.toList(clazz.getDeclaredFields());
-        superClassField(clazz, fieldList);
-        return fieldList;
+        return FIELD_CACHE.computeIfAbsent(clazz, k -> {
+            List<Field> fieldList = new ArrayList<>(ListUtil.toList(k.getDeclaredFields()));
+            superClassField(k, fieldList);
+            return Collections.unmodifiableList(fieldList);
+        });
     }
 
     public static void superClassField(Class<?> superclass, List<Field> fieldList) {
@@ -100,8 +107,17 @@ public class BeanUtil extends cn.hutool.core.bean.BeanUtil {
                 String name = field.getName();
                 Object value = null;
                 try {
-                    Method getMethod = clazz.getMethod("get" + name.substring(0, 1).toUpperCase() + name.substring(1));
-                    value = getMethod.invoke(obj);
+                    Map<String, Method> getterMap = GETTER_CACHE.computeIfAbsent(clazz, k -> new HashMap<>());
+                    Method getMethod = getterMap.computeIfAbsent(name, n -> {
+                        try {
+                            return clazz.getMethod("get" + n.substring(0, 1).toUpperCase() + n.substring(1));
+                        } catch (NoSuchMethodException e) {
+                            return null;
+                        }
+                    });
+                    if (getMethod != null) {
+                        value = getMethod.invoke(obj);
+                    }
                 } catch (Exception e) {
                     log.error(e.getMessage(), e);
                 }

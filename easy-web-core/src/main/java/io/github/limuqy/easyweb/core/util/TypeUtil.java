@@ -10,6 +10,7 @@ import java.io.Reader;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
+import java.sql.Clob;
 import java.sql.Time;
 import java.sql.Timestamp;
 import java.util.Arrays;
@@ -207,8 +208,11 @@ public class TypeUtil {
      */
     private static String druidClobToString(Object rawClob) {
         try {
+            if (rawClob instanceof Clob) {
+                return clobToString(rawClob);
+            }
             Object clob = rawClob.getClass().getMethod("getRawClob").invoke(rawClob);
-            return TypeUtil.clobToString(clob);
+            return clobToString(clob);
         } catch (Exception e) {
             log.error(e.getMessage(), e);
         }
@@ -216,7 +220,20 @@ public class TypeUtil {
     }
 
     public static String clobToString(Object value) {
-        String content = null;
+        if (value instanceof Clob) {
+            try (Reader reader = ((Clob) value).getCharacterStream()) {
+                char[] buf = new char[1024];
+                int size;
+                StringBuilder str = new StringBuilder();
+                while ((size = reader.read(buf)) > 0) {
+                    str.append(buf, 0, size);
+                }
+                return str.toString();
+            } catch (Exception e) {
+                log.error(e.getMessage(), e);
+            }
+            return null;
+        }
         try {
             Reader reader = (Reader) value.getClass().getMethod("getCharacterStream").invoke(value);
             char[] buf = new char[1024];
@@ -229,13 +246,13 @@ public class TypeUtil {
                 }
                 str.append(buf, 0, size);
             } while (true);
-            content = str.toString();
             reader.close();
+            return str.toString();
         } catch (Exception e) {
             log.error(e.getMessage(), e);
         }
 
-        return content;
+        return null;
     }
 
     public static Double doubleConvert(Object value) {
